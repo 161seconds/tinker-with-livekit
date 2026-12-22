@@ -1,5 +1,4 @@
 const captionPanel = document.querySelector('#caption-panel');
-const captionStatus = document.querySelector('#caption-status');
 const captionList = document.querySelector('#caption-lines');
 const captionEmpty = document.querySelector('#caption-empty');
 const captionTab = document.querySelector('#caption-tab');
@@ -11,21 +10,22 @@ const downloadButton = document.querySelector('#download-captions');
 const openCaptions = document.querySelector('#open-captions');
 const languageButtons = document.querySelectorAll('#caption-languages button');
 const captionTime = new Intl.DateTimeFormat('vi', { hour: '2-digit', minute: '2-digit' });
+const SUMMARY_INTERVAL = 3 * 60_000;
 let captionLanguage = 'vi';
 let summaryLanguage = 'vi';
 let captionSession = { lines: new Map(), summaries: new Map(), revision: 0 };
 
-function updateCaptionStatus(label, listening = false) {
-  captionStatus.textContent = label;
-  captionStatus.dataset.listening = String(listening);
-}
-
 function attachCaptions(nextRoom, roomEvents) {
   const current = { lines: new Map(), summaries: new Map(), revision: 0 };
   captionSession = current;
-  updateCaptionStatus('Đang kết nối…');
   renderCaptions();
   renderSummary();
+  let summaryTimer;
+  nextRoom.on(roomEvents.Connected, () => {
+    clearInterval(summaryTimer);
+    summaryTimer = setInterval(generateSummary, SUMMARY_INTERVAL);
+  });
+  nextRoom.on(roomEvents.Disconnected, () => clearInterval(summaryTimer));
   // shortcut: use the SDK's normalized segments until it removes TranscriptionReceived.
   nextRoom.on(roomEvents.TranscriptionReceived, (segments, participant) => {
     if (captionSession !== current) return;
@@ -44,9 +44,6 @@ function attachCaptions(nextRoom, roomEvents) {
     renderCaptions();
     renderSummary();
     void translateCaptions();
-    if (!captionPanel.hidden && summaryTab.getAttribute('aria-selected') === 'true' && !current.summaries.has(summaryLanguage)) {
-      void generateSummary();
-    }
   });
 }
 
@@ -63,8 +60,8 @@ function renderCaptions() {
 
   const items = lines.map((line) => {
     const item = document.createElement('li');
-    item.innerHTML = '<span class="speaker-mark" aria-hidden="true"></span><div><strong class="speaker"></strong><time></time><p></p><span class="caption-detail"></span></div>';
-    item.querySelector('.speaker-mark').textContent = line.speaker === 'Bạn' ? 'B' : 'T';
+    item.innerHTML = '<div class="line-meta"><strong class="speaker"></strong><time></time><span class="caption-detail"></span></div><p></p>';
+    item.dataset.speaker = line.speaker === 'Bạn' ? 'you' : 'agent';
     item.querySelector('.speaker').textContent = line.speaker;
     const time = item.querySelector('time');
     time.dateTime = line.time.toISOString();
@@ -114,32 +111,41 @@ async function translateCaptions() {
   }
 }
 
+function summaryIsStale(result) {
+  return captionSession.revision > 0 && (!result || Boolean(result.error) || result.revision !== captionSession.revision);
+}
+
 function renderSummary() {
   const result = captionSession.summaries.get(summaryLanguage);
-  const outdated = result && result.revision !== captionSession.revision;
-  let label = '';
-  if (!result) label = 'Tóm tắt sẽ hiện sau khi có lời thoại.';
-  else if (result.pending) label = 'Đang tóm tắt…';
-  else if (result.error) label = result.error;
-  else if (outdated) label = 'Có lời thoại mới.';
-  else if (result.truncated) label = 'Tóm tắt phần cuối của cuộc trò chuyện.';
+  let label = 'Tự tóm tắt sau mỗi 3 phút trong cuộc gọi.';
+  if (result?.pending) label = 'Đang tóm tắt…';
+  else if (result?.error) label = result.error;
+  else if (result) {
+    label = `Cập nhật lúc ${captionTime.format(result.time)}`;
+    if (result.truncated) label += ' · Chỉ gồm phần cuối cuộc gọi';
+    if (summaryIsStale(result)) label += ' · Có lời thoại mới';
+  }
   summaryText.textContent = result?.text ?? '';
   summaryStatus.textContent = label;
-  summaryButton.hidden = !result || (!outdated && !result.error);
-  summaryButton.disabled = Boolean(result?.pending);
+  summaryButton.disabled = Boolean(result?.pending) || !summaryIsStale(result);
 }
 
 async function generateSummary() {
   const current = captionSession;
   const language = summaryLanguage;
-  if (current.summaries.get(language)?.pending || !current.revision) return;
+  const previous = current.summaries.get(language);
+  if (previous?.pending || !summaryIsStale(previous)) return;
   const transcript = [...current.lines.values()].filter((line) => line.final)
     .map((line) => `${line.speaker}: ${line.text}`).join('\n');
-  const result = { revision: current.revision, pending: true, truncated: transcript.length > 16_000 };
+  // Keep the last summary readable until its replacement arrives.
+  const result = {
+    revision: current.revision, pending: true, truncated: transcript.length > 16_000, text: previous?.text,
+  };
   current.summaries.set(language, result);
   renderSummary();
   try {
     result.text = await captionRequest('summarize', language, transcript.slice(-16_000));
+    result.time = new Date();
   } catch {
     result.error = 'Chưa tạo được tóm tắt. Thử lại.';
   } finally {
@@ -157,7 +163,6 @@ function selectCaptionTab(tab) {
   }
   if (tab === summaryTab) {
     renderSummary();
-    if (!captionSession.summaries.has(summaryLanguage)) void generateSummary();
   } else {
     renderCaptions();
   }
@@ -183,6 +188,7 @@ for (const button of languageButtons) {
       if (line.translations.get(captionLanguage) === null) line.translations.delete(captionLanguage);
     }
     renderCaptions();
+    renderSummary();
     void translateCaptions();
   });
 }
@@ -201,9 +207,6 @@ openCaptions.addEventListener('click', () => {
   captionPanel.querySelector('[aria-selected="true"]').focus();
   renderCaptions();
   void translateCaptions();
-  if (summaryTab.getAttribute('aria-selected') === 'true' && !captionSession.summaries.has(summaryLanguage)) {
-    void generateSummary();
-  }
 });
 downloadButton.addEventListener('click', () => {
   const transcript = [...captionSession.lines.values()].filter((line) => line.final)

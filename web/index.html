@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#121413">
+  <title>Voice Agent · LiveKit</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/sdk.js"></script>
+  <script defer src="/assets/captions.js"></script>
+  <script defer src="/assets/voice.js"></script>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <strong><span class="brand-mark" aria-hidden="true"></span>LiveKit</strong>
+      <button id="open-captions" class="secondary" type="button" aria-controls="caption-panel" aria-expanded="true" hidden>Hiện phụ đề</button>
+    </header>
+    <div class="workspace">
+    <section class="voice-panel" aria-labelledby="title">
+      <div class="orb" aria-hidden="true"></div>
+      <h1 id="title">Voice Agent</h1>
+      <p class="intro">Bật mic và nói chuyện với trợ lý.</p>
+      <p id="status" role="status" aria-live="polite">Chưa kết nối</p>
+      <p id="error" role="alert" hidden></p>
+      <div class="controls">
+        <button id="session" type="button">Bắt đầu nói chuyện</button>
+        <button id="mic" class="secondary" type="button" hidden>Tắt mic</button>
+        <button id="play" class="secondary" type="button" hidden>Bật âm thanh</button>
+      </div>
+      <div class="voice-language">
+        <label for="voice-language">Ngôn ngữ nói của trợ lý</label>
+        <select id="voice-language">
+          <option value="vi">Tiếng Việt</option>
+          <option value="en">English</option>
+        </select>
+      </div>
+      <p id="voice-language-status" role="status" hidden></p>
+      <div id="audio" hidden></div>
+      <p class="hint">Thử hỏi “LiveKit đưa cuộc gọi điện thoại lên web như thế nào?”</p>
+    </section>
+    <aside id="caption-panel" class="caption-panel" aria-label="Phụ đề và tóm tắt cuộc trò chuyện">
+      <div class="caption-header">
+        <div class="panel-tabs" role="tablist" aria-label="Nội dung cuộc trò chuyện">
+          <button id="caption-tab" role="tab" type="button" aria-selected="true" aria-controls="caption-view">Phụ đề</button>
+          <button id="summary-tab" role="tab" type="button" aria-selected="false" aria-controls="summary-view" tabindex="-1">Tóm tắt</button>
+        </div>
+        <div class="panel-actions">
+          <button id="download-captions" class="icon-button" type="button" aria-label="Tải phụ đề" title="Tải phụ đề" disabled>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>
+          </button>
+          <button id="close-captions" class="icon-button" type="button" aria-label="Ẩn panel phụ đề" title="Ẩn panel phụ đề">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <p id="caption-status" role="status">Chưa kết nối</p>
+      </div>
+      <div id="caption-view" role="tabpanel" aria-labelledby="caption-tab">
+        <div id="caption-languages" class="language-switch" role="group" aria-label="Ngôn ngữ phụ đề">
+          <button type="button" data-language="off" aria-pressed="false">Tắt</button>
+          <button type="button" data-language="vi" aria-pressed="true">Tiếng Việt</button>
+          <button type="button" data-language="en" aria-pressed="false">English</button>
+        </div>
+        <p id="caption-empty" class="panel-empty">Phụ đề sẽ hiện khi bạn hoặc trợ lý nói.</p>
+        <ol id="caption-lines" class="caption-lines" aria-label="Lời thoại"></ol>
+      </div>
+      <div id="summary-view" role="tabpanel" aria-labelledby="summary-tab" hidden>
+        <p id="summary-status" class="panel-empty" role="status"></p>
+        <p id="summary-text"></p>
+        <button id="refresh-summary" class="secondary" type="button" hidden>Cập nhật tóm tắt</button>
+      </div>
+    </aside>
+    </div>
+  </main>
+</body>
+</html>
